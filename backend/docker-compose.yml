@@ -1,0 +1,50 @@
+# backend/docker-compose.yml
+version: '3.8'
+
+services:
+  database:
+    image: postgres:16-alpine
+    container_name: investment_compass_db
+    restart: always
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres_secret
+      POSTGRES_DB: investment_compass
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./init-scripts:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d investment_compass"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  api_service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: investment_compass_api
+    restart: always
+    ports:
+      - "8000:8000"
+    environment:
+      - ENV=development
+      - DB_USER=postgres
+      - DB_PASSWORD=postgres_secret
+      - DB_HOST=database
+      - DB_PORT=5432
+      - DB_NAME=investment_compass
+      - DATABASE_URL=postgresql://postgres:postgres_secret@database:5432/investment_compass
+    depends_on:
+      database:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+volumes:
+  pgdata:
